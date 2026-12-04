@@ -182,9 +182,11 @@ as `# SKIP no test database (...)` instead of failing, so `npm test` is safe
 anywhere. To create it:
 
 ```sh
-createdb -p 5433 rdt_test
-psql -p 5433 -d rdt_test -f db/schema.sql
+createdb -h localhost -p 5433 -U postgres rdt_test
+psql -h localhost -p 5433 -U postgres -d rdt_test -f db/schema.sql
 ```
+
+The tests read `.env`, so they use the same `AUCTION_DATABASE_PASSWORD`.
 
 `test/db-helper.js` holds the fixtures (`createAuction`, `createLot`,
 `createBid`, …) and `test/http-helper.js` a tiny cookie-keeping `Client`; add
@@ -192,26 +194,41 @@ new cases with `describeDb` / `describeHttp` from those files.
 
 ## Run locally
 
+Prerequisites:
+
+- Node.js 20 or newer (`node -v`).
+- PostgreSQL 14 or newer listening on `localhost:5433`, with a `postgres` role
+  that can log in over TCP, plus the `pg_isready`, `createdb` and `psql` client
+  tools (on Ubuntu: `sudo apt install postgresql-client`). `.env.example`
+  points the app at `postgres://postgres@localhost:5433/rdt_local`. Do not
+  point local verification at the shared Supabase database.
+
+If you don't have such a server, a disposable Docker container works. Pick a
+password for its `postgres` role; keep `PGPASSWORD` exported in this shell so
+the client tools below don't prompt:
+
 ```sh
-cp .env.example .env
+printf 'Password for the local postgres role: '; stty -echo; read -r PGPASSWORD; stty echo; echo
+export PGPASSWORD POSTGRES_PASSWORD="$PGPASSWORD"
+docker run -d --name rdt-postgres -p 127.0.0.1:5433:5432 \
+  -e POSTGRES_PASSWORD postgres:14
+```
+
+Then create the database, load the schema and seed data, and start the app:
+
+```sh
+cp .env.example .env    # set AUCTION_DATABASE_PASSWORD if the postgres role has a password
 npm install
+i=0; until pg_isready -q -h localhost -p 5433; do i=$((i+1)); [ "$i" -lt 60 ] || { echo 'Postgres is not up on localhost:5433' >&2; break; }; sleep 1; done
+createdb -h localhost -p 5433 -U postgres rdt_local
+psql -h localhost -p 5433 -U postgres -d rdt_local -f db/schema.sql
 npm run db:reset
 npm start
 ```
 
-Open <http://localhost:3000>. The default site code is `20240312`; the
-default admin code is `20250714`.
-
-For the local PostgreSQL 14 database used during development:
-
-```sh
-createdb -p 5433 rdt_local
-psql -p 5433 -d rdt_local -f db/schema.sql
-```
-
-Set `AUCTION_DATABASE_PASSWORD` in `.env` when the local PostgreSQL role
-requires a password. Do not point local verification at the shared Supabase
-database.
+`npm run db:reset` only empties and reloads existing tables, so the schema
+must be loaded first. Open <http://localhost:3000>. The default site code is
+`20240312`; the default admin code is `20250714`.
 
 Before running `db:reset` against Supabase, apply every migration in
 `db/migrations/`; migrations `001-schema-review.sql`, `002-bigint-money.sql`,
