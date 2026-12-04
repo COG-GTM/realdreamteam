@@ -219,7 +219,7 @@ Then create the database, load the schema and seed data, and start the app:
 ```sh
 cp .env.example .env    # set AUCTION_DATABASE_PASSWORD if the postgres role has a password
 npm install
-until pg_isready -q -h localhost -p 5433; do sleep 1; done
+i=0; until pg_isready -q -h localhost -p 5433; do i=$((i+1)); [ "$i" -lt 60 ] || { echo 'Postgres is not up on localhost:5433' >&2; break; }; sleep 1; done
 createdb -h localhost -p 5433 -U postgres rdt_local
 psql -h localhost -p 5433 -U postgres -d rdt_local -f db/schema.sql
 npm run db:reset
