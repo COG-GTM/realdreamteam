@@ -208,9 +208,10 @@ password for its `postgres` role; keep `PGPASSWORD` exported in this shell so
 the client tools below don't prompt:
 
 ```sh
-read -rsp 'Password for the local postgres role: ' PGPASSWORD; echo; export PGPASSWORD
+printf 'Password for the local postgres role: '; stty -echo; read -r PGPASSWORD; stty echo; echo
+export PGPASSWORD POSTGRES_PASSWORD="$PGPASSWORD"
 docker run -d --name rdt-postgres -p 127.0.0.1:5433:5432 \
-  -e POSTGRES_PASSWORD="$PGPASSWORD" postgres:14
+  -e POSTGRES_PASSWORD postgres:14
 ```
 
 Then create the database, load the schema and seed data, and start the app:
