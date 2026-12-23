@@ -43,7 +43,7 @@ class Client {
   }
 
   // Never follows redirects, so tests can assert on Location.
-  async request(method, path, { form, headers = {} } = {}) {
+  async request(method, path, { form, body, headers = {} } = {}) {
     const init = {
       method,
       redirect: 'manual',
@@ -57,6 +57,8 @@ class Client {
     if (form) {
       init.headers['content-type'] = 'application/x-www-form-urlencoded';
       init.body = new URLSearchParams(form).toString();
+    } else if (body !== undefined) {
+      init.body = body;
     }
     const response = await fetch(`${baseUrl}${path}`, init);
     this.storeCookies(response);
