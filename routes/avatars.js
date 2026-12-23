@@ -43,8 +43,11 @@ router.get('/avatars/:userId', async (req, res, next) => {
 
 router.post('/u/:userId/avatar', (req, res, next) => {
   upload.single('avatar')(req, res, (error) => {
-    if (error instanceof multer.MulterError && error.code === 'LIMIT_FILE_SIZE') {
-      return backToPreferences(res, req.params.userId, 'Images must be 2 MB or smaller.', true);
+    if (error instanceof multer.MulterError) {
+      const message = error.code === 'LIMIT_FILE_SIZE'
+        ? 'Images must be 2 MB or smaller.'
+        : 'Could not process the uploaded image.';
+      return backToPreferences(res, req.params.userId, message, true);
     }
     if (error) return next(error);
     next();
